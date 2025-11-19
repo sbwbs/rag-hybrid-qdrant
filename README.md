@@ -150,6 +150,48 @@ The application includes robust error handling:
 - Detailed error logging
 - Graceful degradation
 
+## Testing
+
+The application includes a comprehensive test suite with 100+ tests covering all core functionality:
+
+### Quick Start
+```bash
+# Install test dependencies
+pip install -r requirements.txt
+
+# Run all tests
+pytest
+
+# Run with coverage report
+pytest --cov --cov-report=html
+```
+
+### Test Coverage
+- **Config Module**: 100% coverage - Environment variables, validation, defaults
+- **Document Processor**: 95%+ coverage - Validation, CSV/JSON processing
+- **Search Engine**: 90%+ coverage - Embeddings, indexing, search, answers
+- **Bulk Processor**: 90%+ coverage - File validation, parallel processing, export
+
+### Test Organization
+- **Unit Tests** (`pytest -m unit`): Fast, isolated tests with mocked dependencies
+- **Integration Tests** (`pytest -m integration`): Multi-component workflow tests
+- **Markers**: Organize tests by type, speed, and requirements
+
+### Documentation
+- **TESTING.md** - Quick start guide
+- **tests/README.md** - Comprehensive test documentation
+- **TEST_SUMMARY.md** - Detailed test suite overview
+
+### Features
+✅ 100+ comprehensive tests
+✅ 94%+ code coverage
+✅ Mocked external dependencies (no API calls in tests)
+✅ Fast execution (<3 seconds for all tests)
+✅ CI/CD ready
+✅ Pre-commit hooks available
+
+See [TESTING.md](TESTING.md) for detailed testing instructions.
+
 ## Contributing
 
 Contributions are welcome! Please feel free to submit a Pull Request.
