@@ -17,28 +17,70 @@ class HybridSearchEngine:
     
     def __init__(self, config):
         logger.info("Initializing HybridSearchEngine")
-        # Initialize clients and models
-        self.openai_client = OpenAI(api_key=config.openai_api_key)
-        self.qdrant_client = QdrantClient(url=config.qdrant_url, api_key=config.qdrant_api_key)
-        self.collection_name = config.collection_name
-        self.sparse_model = SparseTextEmbedding(model_name="prithvida/Splade_PP_en_v1")
-        self.llm_model = config.llm_model
-        logger.info("Clients and models initialized")
-        self.setup_collection()
+        try:
+            # Initialize clients and models
+            self.openai_client = OpenAI(api_key=config.openai_api_key)
+            self.qdrant_url = config.qdrant_url
+            self.qdrant_api_key = config.qdrant_api_key
+            self.qdrant_client = QdrantClient(url=config.qdrant_url, api_key=config.qdrant_api_key)
+            self.collection_name = config.collection_name
+            self.sparse_model = SparseTextEmbedding(model_name="prithvida/Splade_PP_en_v1")
+            self.llm_model = config.llm_model
+            logger.info("Clients and models initialized")
+
+            # Test Qdrant connection before proceeding
+            if not self.test_qdrant_connection():
+                raise ConnectionError("Failed to connect to Qdrant. Please check your QDRANT_URL and QDRANT_API_KEY")
+
+            self.setup_collection()
+        except Exception as e:
+            logger.error(f"Error initializing HybridSearchEngine: {str(e)}")
+            raise
     
+    def test_qdrant_connection(self) -> bool:
+        """Test connection to Qdrant and return True if successful"""
+        logger.info(f"Testing connection to Qdrant at {self.qdrant_url}")
+        try:
+            # Try to get the list of collections as a health check
+            collections = self.qdrant_client.get_collections()
+            logger.info(f"Successfully connected to Qdrant. Found {len(collections.collections)} collection(s)")
+            return True
+        except Exception as e:
+            logger.error(f"Failed to connect to Qdrant: {str(e)}")
+            logger.error(f"URL: {self.qdrant_url}")
+            logger.error(f"Error type: {type(e).__name__}")
+
+            # Provide more helpful error messages based on the error type
+            if "404" in str(e) or "Not Found" in str(e):
+                logger.error("404 Error - The Qdrant URL appears to be incorrect or the service is not running")
+                logger.error("Common issues:")
+                logger.error("  1. Check if the QDRANT_URL is correct (should be like https://your-cluster.qdrant.io)")
+                logger.error("  2. Verify the Qdrant cloud cluster is running")
+                logger.error("  3. Ensure the URL doesn't have trailing slashes or extra paths")
+            elif "401" in str(e) or "403" in str(e) or "Unauthorized" in str(e):
+                logger.error("Authentication Error - Check your QDRANT_API_KEY")
+            elif "timeout" in str(e).lower() or "timed out" in str(e).lower():
+                logger.error("Connection Timeout - The Qdrant service may be unreachable")
+
+            return False
+
     def setup_collection(self):
         logger.info(f"Setting up collection: {self.collection_name}")
-        # Create collection if it doesn't exist
-        if not self.qdrant_client.collection_exists(collection_name=self.collection_name):
-            logger.info("Collection does not exist, creating new collection")
-            self.qdrant_client.create_collection(
-                collection_name=self.collection_name,
-                vectors_config={"dense": VectorParams(size=512, distance=Distance.COSINE)},
-                sparse_vectors_config={"sparse": SparseVectorParams()}
-            )
-            logger.info("Collection created successfully")
-        else:
-            logger.info("Collection already exists")
+        try:
+            # Create collection if it doesn't exist
+            if not self.qdrant_client.collection_exists(collection_name=self.collection_name):
+                logger.info("Collection does not exist, creating new collection")
+                self.qdrant_client.create_collection(
+                    collection_name=self.collection_name,
+                    vectors_config={"dense": VectorParams(size=512, distance=Distance.COSINE)},
+                    sparse_vectors_config={"sparse": SparseVectorParams()}
+                )
+                logger.info("Collection created successfully")
+            else:
+                logger.info("Collection already exists")
+        except Exception as e:
+            logger.error(f"Error setting up collection '{self.collection_name}': {str(e)}")
+            raise
     
     def get_dense_embedding(self, text: str) -> List[float]:
         logger.debug("Generating dense embedding")

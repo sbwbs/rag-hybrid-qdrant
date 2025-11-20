@@ -306,17 +306,90 @@ def initialize_components():
         # Initialize config first
         if not st.session_state.config:
             app_logger.info("Initializing configuration")
-            st.session_state.config = Config()
-            app_logger.info("Configuration initialized successfully")
-        
+            try:
+                st.session_state.config = Config()
+                app_logger.info("Configuration initialized successfully")
+            except ValueError as e:
+                app_logger.error(f"Configuration error: {str(e)}")
+                st.error("⚠️ Configuration Error")
+                st.error(str(e))
+
+                # Show helpful information based on environment
+                with st.expander("🔧 How to fix this issue", expanded=True):
+                    st.markdown("""
+                    **For Streamlit Cloud:**
+                    1. Go to your app settings
+                    2. Navigate to the "Secrets" section
+                    3. Add the following secrets:
+                    ```toml
+                    OPENAI_API_KEY = "your-openai-api-key"
+                    QDRANT_API_KEY = "your-qdrant-api-key"
+                    QDRANT_URL = "https://your-cluster.qdrant.io"
+                    COLLECTION_NAME = "hybrid_rfp_rag"
+                    LLM_MODEL = "gpt-4o"
+                    SEARCH_TOP_K = "5"
+                    ```
+
+                    **For Local Development:**
+                    1. Create a `.env` file in the project root
+                    2. Add the same variables (without the TOML format)
+
+                    **Important:** Make sure your QDRANT_URL is correct and the Qdrant service is running.
+                    """)
+                st.stop()
+
         # Initialize search engine
         if not st.session_state.search_engine:
             app_logger.info("Initializing search engine")
-            st.session_state.search_engine = get_search_engine()
-            if not st.session_state.search_engine:
-                raise ValueError("Failed to initialize search engine")
-            app_logger.info("Search engine initialized successfully")
-        
+            try:
+                st.session_state.search_engine = get_search_engine()
+                if not st.session_state.search_engine:
+                    raise ValueError("Failed to initialize search engine")
+                app_logger.info("Search engine initialized successfully")
+            except ConnectionError as e:
+                app_logger.error(f"Qdrant connection error: {str(e)}")
+                st.error("⚠️ Cannot Connect to Qdrant")
+                st.error(str(e))
+
+                with st.expander("🔧 Troubleshooting Qdrant Connection", expanded=True):
+                    st.markdown("""
+                    **Common Issues:**
+
+                    1. **404 Not Found Error:**
+                       - Check if your QDRANT_URL is correct
+                       - Should be: `https://your-cluster-id.qdrant.io`
+                       - NOT: `https://your-cluster-id.qdrant.io/`  (no trailing slash)
+                       - NOT: `https://your-cluster-id.qdrant.io/collections`  (no path)
+
+                    2. **Verify Qdrant Cloud Cluster:**
+                       - Log in to [Qdrant Cloud Console](https://cloud.qdrant.io)
+                       - Check if your cluster is running
+                       - Copy the correct cluster URL from the dashboard
+
+                    3. **Check API Key:**
+                       - Ensure QDRANT_API_KEY is set correctly
+                       - The API key should be from your Qdrant cluster settings
+
+                    4. **Network Issues:**
+                       - Verify Streamlit Cloud can access your Qdrant cluster
+                       - Check if you have any IP restrictions on your Qdrant cluster
+                    """)
+
+                    # Display current configuration (masked for security)
+                    if st.session_state.config:
+                        st.markdown("**Current Configuration:**")
+                        st.code(f"QDRANT_URL: {st.session_state.config.qdrant_url}")
+                        st.code(f"QDRANT_API_KEY: {'*' * 20 if st.session_state.config.qdrant_api_key else 'NOT SET'}")
+                        st.code(f"COLLECTION_NAME: {st.session_state.config.collection_name}")
+                st.stop()
+            except Exception as e:
+                app_logger.error(f"Search engine initialization error: {str(e)}")
+                st.error("⚠️ Search Engine Initialization Failed")
+                st.error(str(e))
+                with st.expander("📋 Error Details", expanded=False):
+                    st.code(str(e))
+                st.stop()
+
         # Initialize document processor
         if not st.session_state.document_processor:
             app_logger.info("Initializing document processor")
@@ -324,7 +397,7 @@ def initialize_components():
             if not st.session_state.document_processor:
                 raise ValueError("Failed to initialize document processor")
             app_logger.info("Document processor initialized successfully")
-        
+
         # Initialize bulk processor
         if not st.session_state.bulk_processor:
             app_logger.info("Initializing bulk processor")
@@ -332,11 +405,20 @@ def initialize_components():
             if not st.session_state.bulk_processor:
                 raise ValueError("Failed to initialize bulk processor")
             app_logger.info("Bulk processor initialized successfully")
-        
+
         app_logger.info("All components initialized successfully")
+
+        # Show success message on first successful initialization
+        if 'initialization_shown' not in st.session_state:
+            st.success("✅ Application initialized successfully!")
+            st.session_state.initialization_shown = True
+
     except Exception as e:
-        app_logger.error(f"Error initializing components: {str(e)}")
-        st.error(f"Error initializing components: {str(e)}")
+        app_logger.error(f"Error initializing components: {str(e)}", exc_info=True)
+        st.error("⚠️ Initialization Error")
+        st.error(str(e))
+        with st.expander("📋 Error Details", expanded=False):
+            st.code(str(e))
         st.stop()
 
 def display_search_page():
